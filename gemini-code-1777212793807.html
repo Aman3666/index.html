@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUNAR | ZENITH 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,900;1,900&family=Plus+Jakarta+Sans:wght@200;400;800&display=swap');
+        
+        :root { --accent: #ffffff; --bg: #050505; --text: #ffffff; }
+        body { background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; padding: 0; cursor: none; overflow: hidden; height: 100vh; }
+        .serif { font-family: 'Playfair Display', serif; }
+        
+        #cursor { position: fixed; width: 6px; height: 6px; background: #fff; border-radius: 50%; pointer-events: none; z-index: 10000; }
+        #cursor-aura { position: fixed; width: 40px; height: 40px; border: 1px solid rgba(255,255,255,0.3); border-radius: 50%; pointer-events: none; z-index: 9999; }
+
+        .viewport-3d { position: fixed; inset: 0; perspective: 1200px; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+        .world-3d { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; pointer-events: none; }
+        
+        .label { font-size: 10px; letter-spacing: 0.4em; text-transform: uppercase; opacity: 0.5; cursor: pointer; pointer-events: auto; transition: 0.3s; background: none; border: none; color: white; }
+        .label:hover { opacity: 1; letter-spacing: 0.5em; }
+
+        .page-view { position: absolute; inset: 0; opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.5s; }
+        .page-view.active { opacity: 1; pointer-events: auto; visibility: visible; }
+
+        /* Orbit Elements - Critical Fix: pointer-events auto */
+        .orbital-item {
+            position: absolute; width: 300px; height: 400px; left: 50%; top: 50%;
+            margin-left: -150px; margin-top: -200px;
+            background: #111; border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 1rem; overflow: hidden; transform-style: preserve-3d;
+            cursor: pointer; pointer-events: auto !important;
+            transition: border 0.3s;
+        }
+        .orbital-item:hover { border-color: white; }
+
+        /* Pulse Enhanced */
+        .pulse-element {
+            width: 320px; height: 480px; border-radius: 160px;
+            overflow: hidden; filter: grayscale(1);
+            transition: border-radius 0.8s cubic-bezier(0.2, 1, 0.3, 1), filter 0.5s;
+            pointer-events: auto; cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .pulse-element:hover { border-radius: 24px; filter: grayscale(0); border-color: white; }
+
+        #popup-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+            backdrop-filter: blur(20px); z-index: 5000;
+            display: none; opacity: 0; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="cursor"></div>
+    <div id="cursor-aura"></div>
+
+    <nav class="fixed top-10 right-10 z-[3000] flex gap-10">
+        <button onclick="changePage('vortex')" class="label">Vortex</button>
+        <button onclick="changePage('orbit')" class="label">Orbit</button>
+        <button onclick="changePage('pulse')" class="label">Pulse</button>
+    </nav>
+
+    <main id="view-vortex" class="page-view active">
+        <div class="viewport-3d">
+            <div class="world-3d" id="vortex-wrap" style="pointer-events: auto;"></div>
+        </div>
+    </main>
+
+    <main id="view-orbit" class="page-view">
+        <div class="viewport-3d">
+            <div class="world-3d" id="orbit-parent" style="transform: translateZ(-1000px); pointer-events: none;">
+                <div id="orbit-wrap" style="position: relative; width: 100%; height: 100%; transform-style: preserve-3d; pointer-events: none;"></div>
+            </div>
+        </div>
+        <div class="absolute bottom-20 w-full text-center">
+            <p class="label">Wheel to Rotate • Click Card to Inspect</p>
+        </div>
+    </main>
+
+    <main id="view-pulse" class="page-view">
+        <div class="h-full flex flex-col items-center justify-center">
+            <div id="pulse-magnetic-area" class="p-20">
+                <div class="pulse-element" id="pulse-main" onclick="shufflePulse()">
+                    <img id="pulse-img" src="https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=1200" class="w-full h-full object-cover">
+                </div>
+            </div>
+            <div class="mt-8 text-center">
+                <h2 class="serif italic text-2xl mb-2" id="pulse-title">LUNAR_CORE</h2>
+                <p class="label">Click to Shuffle Archive</p>
+            </div>
+        </div>
+    </main>
+
+    <div id="popup-overlay" onclick="closePopup()">
+        <div class="max-w-2xl w-full p-10 flex flex-col items-center text-center" onclick="event.stopPropagation()">
+            <img id="popup-img" src="" class="w-full aspect-video object-cover rounded-xl mb-8 border border-white/10 shadow-2xl">
+            <h3 id="popup-title" class="serif text-5xl mb-4 italic">Discovery</h3>
+            <p class="opacity-50 mb-10 text-sm tracking-widest">ARCHIVE_UNIT_2026</p>
+            <button onclick="closePopup()" class="label border border-white/20 px-8 py-3 rounded-full hover:bg-white hover:text-black">Close Discovery</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const vImages = [
+            'https://images.unsplash.com/photo-1633167606207-d840b5070fc2',
+            'https://images.unsplash.com/photo-1620641788421-7a1c342ea42e',
+            'https://images.unsplash.com/photo-1550684848-fac1c5b4e853',
+            'https://images.unsplash.com/photo-1451187580459-43490279c0fa'
+        ];
+
+        const pulseCollection = [
+            {t: "LUNAR_CORE", s: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa"},
+            {t: "SOLAR_FLARE", s: "https://images.unsplash.com/photo-1541411194564-c2b31a337190"},
+            {t: "VOID_DEPTH", s: "https://images.unsplash.com/photo-1506318137071-a8e063b4bc04"},
+            {t: "NEBULA_REACH", s: "https://images.unsplash.com/photo-1464802686167-b939a67e06a1"}
+        ];
+
+        // --- INIT ---
+        const vWrap = document.getElementById('vortex-wrap');
+        vImages.forEach((src, i) => {
+            const card = document.createElement('div');
+            card.className = 'vortex-card';
+            card.style.transform = `translateZ(${-i * 1500}px)`;
+            card.innerHTML = `<img src="${src}" class="w-full h-full object-cover opacity-50">`;
+            vWrap.appendChild(card);
+        });
+
+        const oWrap = document.getElementById('orbit-wrap');
+        for(let i=0; i<10; i++) {
+            const angle = (i / 10) * Math.PI * 2;
+            const x = Math.cos(angle) * 1100;
+            const z = Math.sin(angle) * 1100;
+            const item = document.createElement('div');
+            item.className = 'orbital-item';
+            item.style.transform = `translateX(${x}px) translateZ(${z}px) rotateY(${-angle}rad)`;
+            item.innerHTML = `<img src="https://picsum.photos/seed/${i+45}/600/800" class="w-full h-full object-cover pointer-events-none">`;
+            
+            // Fix: Direct listener for popup
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openPopup(item.querySelector('img').src, `Entry 0${i+1}`);
+            });
+            
+            oWrap.appendChild(item);
+        }
+
+        // --- NAVIGATION ---
+        function changePage(id) {
+            const current = document.querySelector('.page-view.active');
+            const next = document.getElementById('view-' + id);
+            if(current === next) return;
+            
+            gsap.to(current, { opacity: 0, scale: 0.95, duration: 0.5, onComplete: () => {
+                current.classList.remove('active');
+                next.classList.add('active');
+                gsap.fromTo(next, { opacity: 0, scale: 1.05 }, { opacity: 1, scale: 1, duration: 0.5 });
+            }});
+        }
+
+        // --- PULSE FEATURES ---
+        let pulseIndex = 0;
+        function shufflePulse() {
+            pulseIndex = (pulseIndex + 1) % pulseCollection.length;
+            const data = pulseCollection[pulseIndex];
+            
+            gsap.to("#pulse-main", { scale: 0.8, opacity: 0, duration: 0.3, onComplete: () => {
+                document.getElementById('pulse-img').src = data.s + "?q=80&w=1200";
+                document.getElementById('pulse-title').innerText = data.t;
+                gsap.to("#pulse-main", { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.7)" });
+            }});
+        }
+
+        // --- GLOBAL INTERACTIONS ---
+        let rotationY = 0;
+        let scrollZ = 0;
+
+        window.addEventListener('wheel', (e) => {
+            if (document.getElementById('view-orbit').classList.contains('active')) {
+                rotationY -= e.deltaY * 0.2;
+                gsap.to("#orbit-wrap", { rotationY: rotationY, duration: 2, ease: "power3.out" });
+            } else if (document.getElementById('view-vortex').classList.contains('active')) {
+                scrollZ += e.deltaY * 2.5;
+                gsap.to("#vortex-wrap", { z: scrollZ, duration: 1.5, ease: "power2.out" });
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            gsap.to("#cursor", { x: e.clientX, y: e.clientY, duration: 0 });
+            gsap.to("#cursor-aura", { x: e.clientX - 20, y: e.clientY - 20, duration: 0.2 });
+
+            const xPct = (e.clientX / window.innerWidth - 0.5);
+            const yPct = (e.clientY / window.innerHeight - 0.5);
+
+            // Magnetic Pulse Effect
+            if (document.getElementById('view-pulse').classList.contains('active')) {
+                gsap.to("#pulse-main", { 
+                    x: xPct * 50, 
+                    y: yPct * 50, 
+                    rotationY: xPct * 20, 
+                    rotationX: -yPct * 20, 
+                    duration: 1.2, 
+                    ease: "power2.out" 
+                });
+            }
+
+            // Global 3D Tilt
+            gsap.to(".world-3d", { rotationY: xPct * 8, rotationX: -yPct * 8, duration: 1.5 });
+        });
+
+        function openPopup(src, title) {
+            document.getElementById('popup-img').src = src;
+            document.getElementById('popup-title').innerText = title;
+            const el = document.getElementById('popup-overlay');
+            el.style.display = 'flex';
+            gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.4 });
+            gsap.fromTo("#popup-overlay div", { y: 100, opacity: 0 }, { y: 0, opacity: 1, delay: 0.2, duration: 0.6 });
+        }
+
+        function closePopup() {
+            gsap.to("#popup-overlay", { opacity: 0, duration: 0.3, onComplete: () => {
+                document.getElementById('popup-overlay').style.display = 'none';
+            }});
+        }
+    </script>
+</body>
+</html>
